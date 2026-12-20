@@ -2,6 +2,7 @@
 """
 from functools import lru_cache
 
+from .pathfinding import DIRECTIONS, has_path, path_edges, shortest_path
 
 WALL_ORIENTS = ("H", "V")
 

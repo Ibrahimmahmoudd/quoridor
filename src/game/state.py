@@ -58,6 +58,10 @@ class GameState:
         """(row, col) squares the current pawn can move to, jumps included."""
         return rules.pawn_moves(self)
 
+    def is_legal_wall(self, orient, row, col):
+        """Overlap, crossing and path rule (not the walls-left count)."""
+        return rules.is_legal_wall(self, orient, row, col)
+
 
     # ----- changing the position -------------------------------------------
 

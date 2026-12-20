@@ -68,3 +68,75 @@ def pawn_moves(state, player=None):
                 result.append((s_row, s_col))
     return result
 
+# ----- wall legality --------------------------------------------------------
+
+def _wall_fits(state, orient, row, col):
+    """Geometry only: inside the board, no overlap, no crossing."""
+    if orient not in WALL_ORIENTS:
+        return False
+    if not (0 <= row <= state.size - 2 and 0 <= col <= state.size - 2):
+        return False
+    walls = state.walls
+    if (orient, row, col) in walls:
+        return False
+    other = "V" if orient == "H" else "H"
+    if (other, row, col) in walls:        # same centre point: they would cross
+        return False
+    if orient == "H":                     # sharing a half with a neighbour
+        return (("H", row, col - 1) not in walls
+                and ("H", row, col + 1) not in walls)
+    return (("V", row - 1, col) not in walls
+            and ("V", row + 1, col) not in walls)
+
+
+def _paths_survive(state, edges, path_sets=(None, None)):
+    """True if both players could still reach their goal with `edges` added.
+
+    path_sets[p] may hold the edges of player p's current shortest path. A
+    wall that touches none of them leaves that path intact, so the BFS for
+    that player is skipped (this is what makes move generation fast).
+    """
+    for player in (0, 1):
+        on_path = path_sets[player]
+        if on_path is not None and edges.isdisjoint(on_path):
+            continue
+        if not has_path(state, player, extra_blocked=edges):
+            return False
+    return True
+
+
+def is_legal_wall(state, orient, row, col):
+    """Wall rules: geometry plus the path rule (BFS for both players).
+
+    Does not check how many walls the player has left; callers do that.
+    """
+    if not _wall_fits(state, orient, row, col):
+        return False
+    return _paths_survive(state, wall_edges(orient, row, col))
+
+def legal_walls(state, touching=None):
+    """All legal walls as (orient, row, col), ignoring walls left.
+
+    touching -- optional set of directed edges (same format as
+    state.blocked); when given, only walls that block at least one of these
+    edges are considered. The AI uses it to look at walls on the opponent's
+    path only.
+    """
+    path_sets = [None, None]
+    for player in (0, 1):
+        path = shortest_path(state, player)
+        if path is not None:
+            path_sets[player] = path_edges(path)
+    walls = []
+    for orient in WALL_ORIENTS:
+        for row in range(state.size - 1):
+            for col in range(state.size - 1):
+                if not _wall_fits(state, orient, row, col):
+                    continue
+                edges = wall_edges(orient, row, col)
+                if touching is not None and edges.isdisjoint(touching):
+                    continue
+                if _paths_survive(state, edges, path_sets):
+                    walls.append((orient, row, col))
+    return walls
+

@@ -1,0 +1,1 @@
+"""Quoridor rules engine: state, pathfinding, rules and moves. No GUI, no AI."""

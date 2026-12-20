@@ -53,6 +53,12 @@ class GameState:
         transposition table). Does not include the undo history."""
         return (tuple(self.pawns), frozenset(self.walls),
                 tuple(self.walls_left), self.current)
+
+    def legal_pawn_moves(self):
+        """(row, col) squares the current pawn can move to, jumps included."""
+        return rules.pawn_moves(self)
+
+
     # ----- changing the position -------------------------------------------
 
     def apply(self, move):

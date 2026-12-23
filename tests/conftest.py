@@ -30,3 +30,11 @@ def make_state():
         return state
     return build
 
+
+@pytest.fixture(scope="session")
+def pygame_session():
+    """pygame initialised once for the whole run (headless, see above)."""
+    pygame = pytest.importorskip("pygame")
+    pygame.init()
+    yield pygame
+    pygame.quit()

@@ -164,3 +164,115 @@ class MainMenu:
         self.start_btn.draw(surface, fonts["big"], mouse)
         draw_text(surface, "Enter = start    Esc = quit", fonts["small"],
                   COLORS["muted"], (cx, 580), "midtop")
+
+
+# ----- in-game side panel -------------------------------------------------
+
+HELP_LINES = (
+    "Click a green square to move.",
+    "Click a groove between squares to place a wall.",
+    "Space or right-click flips a wall at a corner.",
+    "Z undo   Y redo   N reset   Esc menu",
+)
+
+
+class SidePanel:
+    """Turn indicator, walls left, messages and the four action buttons.
+
+    handle_event() returns "undo", "redo", "reset", "menu" or None.
+    """
+
+    def __init__(self, rect, fonts):
+        self.rect = pygame.Rect(rect)
+        self.fonts = fonts
+        x, y, w, h = self.rect
+        bw = (w - 10) // 2
+        self.undo_btn = Button((x, y + h - 90, bw, 40), "Undo (Z)")
+        self.redo_btn = Button((x + bw + 10, y + h - 90, bw, 40), "Redo (Y)")
+        self.buttons = [
+            ("undo", self.undo_btn),
+            ("redo", self.redo_btn),
+            ("reset", Button((x, y + h - 40, bw, 40), "Reset (N)")),
+            ("menu", Button((x + bw + 10, y + h - 40, bw, 40), "Menu (Esc)")),
+        ]
+
+    def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for action, btn in self.buttons:
+                if btn.hit(event.pos):
+                    return action
+        return None
+
+    def draw(self, surface, state, *, names, subtitle, headline,
+             headline_color, message, message_color, can_undo, can_redo):
+        fonts = self.fonts
+        x, y, w, _ = self.rect
+        mouse = pygame.mouse.get_pos()
+
+        draw_text(surface, "QUORIDOR", fonts["big"], COLORS["text"], (x, y))
+        draw_text(surface, subtitle, fonts["small"], COLORS["muted"],
+                  (x, y + 34))
+
+        # Turn indicator / winner line.
+        box = pygame.Rect(x, y + 58, w, 56)
+        pygame.draw.rect(surface, COLORS["panel"], box, border_radius=8)
+        pygame.draw.rect(surface, headline_color, (box.x, box.y, 8, box.h),
+                         border_top_left_radius=8, border_bottom_left_radius=8)
+        draw_text(surface, headline, fonts["normal"], COLORS["text"],
+                  (box.x + 22, box.centery), "midleft")
+
+        # One card per player: colour, name, and a wall icon per wall left.
+        for i in (0, 1):
+            card = pygame.Rect(x, y + 128 + i * 76, w, 66)
+            pygame.draw.rect(surface, COLORS["panel"], card, border_radius=8)
+            if i == state.current:
+                pygame.draw.rect(surface, PLAYER_COLORS[i], card, 2,
+                                 border_radius=8)
+            pygame.draw.circle(surface, PLAYER_COLORS[i],
+                               (card.x + 22, card.y + 20), 9)
+            draw_text(surface, names[i], fonts["normal"], COLORS["text"],
+                      (card.x + 40, card.y + 20), "midleft")
+            left = state.walls_left[i]
+            draw_text(surface, f"Walls: {left}", fonts["small"],
+                      COLORS["muted"], (card.right - 12, card.y + 20),
+                      "midright")
+            step = min(16, (w - 28) // max(left, 1))
+            for k in range(left):
+                pygame.draw.rect(surface, COLORS["wall"],
+                                 (card.x + 14 + k * step, card.y + 38,
+                                  max(4, step - 6), 20), border_radius=2)
+
+        # Game messages (invalid move, illegal wall, ...).
+        line_y = y + 292
+        for line in wrap_text(message, fonts["small"], w):
+            draw_text(surface, line, fonts["small"], message_color,
+                      (x, line_y))
+            line_y += 22
+
+        # Controls reminder.
+        line_y = y + 366
+        for text in HELP_LINES:
+            for line in wrap_text(text, fonts["tiny"], w):
+                draw_text(surface, line, fonts["tiny"], COLORS["muted"],
+                          (x, line_y))
+                line_y += 18
+
+        self.undo_btn.enabled = can_undo
+        self.redo_btn.enabled = can_redo
+        for _, btn in self.buttons:
+            btn.draw(surface, fonts["small"], mouse)
+
+
+def draw_banner(surface, rect, title, subtitle, fonts):
+    """Dim `rect` and show a centred announcement (used for the winner)."""
+    shade = pygame.Surface(rect.size, pygame.SRCALPHA)
+    shade.fill((0, 0, 0, 150))
+    surface.blit(shade, rect.topleft)
+    box = pygame.Rect(0, 0, int(rect.w * 0.8), 120)
+    box.center = rect.center
+    pygame.draw.rect(surface, COLORS["panel"], box, border_radius=12)
+    pygame.draw.rect(surface, COLORS["accent"], box, 3, border_radius=12)
+    draw_text(surface, title, fonts["big"], COLORS["text"],
+              (box.centerx, box.y + 40), "center")
+    draw_text(surface, subtitle, fonts["small"], COLORS["muted"],
+              (box.centerx, box.y + 82), "center")

@@ -2,11 +2,28 @@
 
 A Python and Pygame implementation of the board game **Quoridor**, with a computer opponent built on classical search: minimax, alpha-beta pruning and iterative deepening.
 
-CSE472s: Artificial Intelligence · Fall 2026 · Term Project
-
 ## Demo video
 
 **Watch the demo:** https://drive.google.com/file/d/1oUuIK81_vFju_0u7I4q6VdKdPyTll707/view?usp=drivesdk
+
+## GUI screenshots
+
+Add screenshots to the `screenshots/` folder using these filenames; the image links below are placeholders until the captures are added.
+
+### Main menu
+
+![Main menu screenshot](screenshots/main-menu.png)
+
+### Gameplay
+
+![Gameplay screenshot](screenshots/gameplay.png)
+
+### Wall placement
+
+![Wall placement screenshot](screenshots/wall-placement.png)
+
+## 4-player mode
+![Wall placement screenshot](screenshots/four-players-mode.png)
 
 ## The game
 
@@ -103,6 +120,7 @@ quoridor/
 │   ├── ai/            # Evaluation, move ordering and search
 │   ├── ui/            # Pygame board, menus and input handling
 │   └── persistence/   # Save and load
+├── screenshots/       # GUI screenshots referenced in this README
 ├── experiments/       # Matches and benchmarks
 └── tests/             # Automated tests
 ```

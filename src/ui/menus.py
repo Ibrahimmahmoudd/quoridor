@@ -1,10 +1,11 @@
 """Menu screen and HUD widgets for the Quoridor GUI.
 
-Contains the main menu (mode / AI level / side), the side panel shown during
-a game (turn, walls left, messages, buttons) and the winner banner.
+Contains the main menu (mode / AI level / side / board size / walls), the side
+panel shown during a game (turn, walls left, messages, buttons) and the winner
+banner.
 
-Depends only on pygame and on the palette in board_view.py. It reads two
-things from a game state, `current` and `walls_left`, and nothing else.
+Depends only on pygame and on the palette in board_view.py. It reads three
+things from a game state, `current`, `pawns` and `walls_left`, and nothing else.
 """
 from collections import namedtuple
 
@@ -14,12 +15,23 @@ from ui.board_view import COLORS, PLAYER_COLORS
 
 MODE_HVH = "hvh"   # Human vs Human on the same computer
 MODE_HVC = "hvc"   # Human vs Computer
+MODE_4P = "4p"     # four humans on the same computer
 LEVELS = ("easy", "medium", "hard")
+BOARD_SIZES = (5, 7, 9, 11)
+# None means "the engine's default": 10 walls each, or 5 each with four players.
+WALL_CHOICES = (None, 5, 10, 15)
 DEFAULT_SIZE = 9
-DEFAULT_WALLS = 10
+DEFAULT_WALLS = None
+# Where each player has to go, in player order (four-player games use all four).
+GOALS = ("top edge", "bottom edge", "right edge", "left edge")
 
 # Everything the game needs to know from the menu.
 GameConfig = namedtuple("GameConfig", "mode level human_player size walls")
+
+
+def player_count(mode):
+    """Number of pawns on the board for a game mode."""
+    return 4 if mode == MODE_4P else 2
 
 
 # ----- small helpers ------------------------------------------------------
@@ -83,9 +95,8 @@ class Button:
         draw_text(surface, self.label, font, text, self.rect.center, "center")
 
 
-def _centered_row(window_w, y, width, height, items):
+def _centered_row(window_w, y, width, height, items, gap=16):
     """Lay out (value, label) items as a centred row of equal buttons."""
-    gap = 20
     total = len(items) * width + (len(items) - 1) * gap
     x = (window_w - total) // 2
     row = []
@@ -100,41 +111,57 @@ def _centered_row(window_w, y, width, height, items):
 class MainMenu:
     """Start screen. handle_event() returns a GameConfig when START is hit."""
 
+    ROW_TOP = 140      # y of the first row's title
+    ROW_STEP = 78      # distance between rows
+
+    # (title, attribute it sets, button width, options, only used vs the computer)
+    ROWS = (
+        ("Game mode", "mode", 200,
+         ((MODE_HVH, "Human vs Human"), (MODE_HVC, "Human vs Computer"),
+          (MODE_4P, "4 players (local)")), False),
+        ("Computer level", "level", 140,
+         tuple((level, level.title()) for level in LEVELS), True),
+        ("You play", "human_player", 220,
+         ((0, "Play first (blue)"), (1, "Play second (red)")), True),
+        ("Board size", "size", 100,
+         tuple((n, f"{n} x {n}") for n in BOARD_SIZES), False),
+        ("Walls per player (default: 10, or 5 with four players)", "walls", 100,
+         tuple((n, "Default" if n is None else str(n)) for n in WALL_CHOICES),
+         False),
+    )
+
     def __init__(self, window_size, fonts):
         self.width = window_size[0]
         self.fonts = fonts
         self.mode = MODE_HVC
         self.level = "medium"
         self.human_player = 0
-        w = self.width
-        self.mode_btns = _centered_row(
-            w, 210, 220, 46,
-            [(MODE_HVH, "Human vs Human"), (MODE_HVC, "Human vs Computer")])
-        self.level_btns = _centered_row(
-            w, 305, 140, 46, [(lv, lv.title()) for lv in LEVELS])
-        self.side_btns = _centered_row(
-            w, 400, 220, 46,
-            [(0, "Play first (blue)"), (1, "Play second (red)")])
-        self.start_btn = Button((w // 2 - 120, 500, 240, 56), "START")
+        self.size = DEFAULT_SIZE
+        self.walls = DEFAULT_WALLS
+        self.rows = []   # (title, attribute, title y, buttons, computer_only)
+        for index, (title, attr, width, options, computer_only) in enumerate(self.ROWS):
+            title_y = self.ROW_TOP + index * self.ROW_STEP
+            buttons = _centered_row(self.width, title_y + 26, width, 40, options)
+            self.rows.append((title, attr, title_y, buttons, computer_only))
+        (self.mode_btns, self.level_btns, self.side_btns,
+         self.size_btns, self.wall_btns) = (row[3] for row in self.rows)
+        start_y = self.ROW_TOP + len(self.rows) * self.ROW_STEP + 8
+        self.start_btn = Button((self.width // 2 - 120, start_y, 240, 52), "START")
+        self.hint_y = start_y + 68
 
     def _config(self):
         return GameConfig(self.mode, self.level, self.human_player,
-                          DEFAULT_SIZE, DEFAULT_WALLS)
+                          self.size, self.walls)
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
             return self._config()
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return None
-        for value, btn in self.mode_btns:
-            if btn.hit(event.pos):
-                self.mode = value
-        for value, btn in self.level_btns:
-            if btn.hit(event.pos):
-                self.level = value
-        for value, btn in self.side_btns:
-            if btn.hit(event.pos):
-                self.human_player = value
+        for _, attr, _, buttons, _ in self.rows:
+            for value, btn in buttons:
+                if btn.hit(event.pos):
+                    setattr(self, attr, value)
         if self.start_btn.hit(event.pos):
             return self._config()
         return None
@@ -144,57 +171,56 @@ class MainMenu:
         mouse = pygame.mouse.get_pos()
         cx = self.width // 2
         draw_text(surface, "QUORIDOR", fonts["title"], COLORS["text"],
-                  (cx, 70), "midtop")
-        draw_text(surface, "Two-player board game with classical AI",
-                  fonts["small"], COLORS["muted"], (cx, 135), "midtop")
+                  (cx, 34), "midtop")
+        draw_text(surface, "Board game with classical AI opponents",
+                  fonts["small"], COLORS["muted"], (cx, 100), "midtop")
 
-        vs_computer = self.mode == MODE_HVC
-        sections = (
-            ("Game mode", 183, self.mode_btns, self.mode, True),
-            ("Computer level", 278, self.level_btns, self.level, vs_computer),
-            ("You play", 373, self.side_btns, self.human_player, vs_computer),
-        )
-        for title, y, buttons, current, enabled in sections:
+        for title, attr, title_y, buttons, computer_only in self.rows:
+            enabled = not computer_only or self.mode == MODE_HVC
             color = COLORS["muted"] if enabled else COLORS["disabled"]
-            draw_text(surface, title, fonts["normal"], color, (cx, y), "midtop")
+            draw_text(surface, title, fonts["normal"], color, (cx, title_y), "midtop")
+            current = getattr(self, attr)
             for value, btn in buttons:
                 btn.selected = value == current
                 btn.enabled = enabled
                 btn.draw(surface, fonts["normal"], mouse)
         self.start_btn.draw(surface, fonts["big"], mouse)
         draw_text(surface, "Enter = start    Esc = quit", fonts["small"],
-                  COLORS["muted"], (cx, 580), "midtop")
+                  COLORS["muted"], (cx, self.hint_y), "midtop")
 
 
 # ----- in-game side panel -------------------------------------------------
 
 HELP_LINES = (
-    "Click a green square to move.",
-    "Click a groove between squares to place a wall.",
-    "Space or right-click flips a wall at a corner.",
-    "Z undo   Y redo   N reset   Esc menu",
+    "Click a green square to move",
+    "Click a groove to place a wall",
+    "Space / right-click: flip corner wall",
+    "Z undo  Y redo  N reset  S save  L load",
 )
 
 
 class SidePanel:
-    """Turn indicator, walls left, messages and the four action buttons.
+    """Turn indicator, a card per player, messages and the action buttons.
 
-    handle_event() returns "undo", "redo", "reset", "menu" or None.
+    handle_event() returns "save", "load", "undo", "redo", "reset", "menu"
+    or None.
     """
 
     def __init__(self, rect, fonts):
         self.rect = pygame.Rect(rect)
         self.fonts = fonts
         x, y, w, h = self.rect
-        bw = (w - 10) // 2
-        self.undo_btn = Button((x, y + h - 90, bw, 40), "Undo (Z)")
-        self.redo_btn = Button((x + bw + 10, y + h - 90, bw, 40), "Redo (Y)")
-        self.buttons = [
-            ("undo", self.undo_btn),
-            ("redo", self.redo_btn),
-            ("reset", Button((x, y + h - 40, bw, 40), "Reset (N)")),
-            ("menu", Button((x + bw + 10, y + h - 40, bw, 40), "Menu (Esc)")),
-        ]
+        half = (w - 10) // 2
+
+        def pair(row, left, right):         # row 0 is the bottom row
+            top = y + h - 36 - row * 42
+            return [(left[0], Button((x, top, half, 36), left[1])),
+                    (right[0], Button((x + half + 10, top, half, 36), right[1]))]
+
+        self.buttons = (pair(2, ("save", "Save (S)"), ("load", "Load (L)"))
+                        + pair(1, ("undo", "Undo (Z)"), ("redo", "Redo (Y)"))
+                        + pair(0, ("reset", "Reset (N)"), ("menu", "Menu (Esc)")))
+        self._by_action = dict(self.buttons)
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -203,7 +229,7 @@ class SidePanel:
                     return action
         return None
 
-    def draw(self, surface, state, *, names, subtitle, headline,
+    def draw(self, surface, state, *, names, goals, subtitle, headline,
              headline_color, message, message_color, can_undo, can_redo):
         fonts = self.fonts
         x, y, w, _ = self.rect
@@ -221,44 +247,49 @@ class SidePanel:
         draw_text(surface, headline, fonts["normal"], COLORS["text"],
                   (box.x + 22, box.centery), "midleft")
 
-        # One card per player: colour, name, and a wall icon per wall left.
-        for i in (0, 1):
-            card = pygame.Rect(x, y + 128 + i * 76, w, 66)
+        # One card per player: colour, name, walls left and goal. Four-player
+        # games use smaller cards so everything still fits.
+        players = len(state.pawns)
+        compact = players > 2
+        card_h, step = (44, 50) if compact else (58, 64)
+        name_dy, icon_dy, icon_h = (13, 28, 9) if compact else (18, 36, 14)
+        for i in range(players):
+            card = pygame.Rect(x, y + 128 + i * step, w, card_h)
             pygame.draw.rect(surface, COLORS["panel"], card, border_radius=8)
             if i == state.current:
                 pygame.draw.rect(surface, PLAYER_COLORS[i], card, 2,
                                  border_radius=8)
-            pygame.draw.circle(surface, PLAYER_COLORS[i],
-                               (card.x + 22, card.y + 20), 9)
+            line_y = card.y + name_dy
+            pygame.draw.circle(surface, PLAYER_COLORS[i], (card.x + 20, line_y), 8)
             draw_text(surface, names[i], fonts["normal"], COLORS["text"],
-                      (card.x + 40, card.y + 20), "midleft")
+                      (card.x + 36, line_y), "midleft")
             left = state.walls_left[i]
             draw_text(surface, f"Walls: {left}", fonts["small"],
-                      COLORS["muted"], (card.right - 12, card.y + 20),
+                      COLORS["muted"], (card.right - 12, line_y), "midright")
+            icon_y = card.y + icon_dy
+            draw_text(surface, f"goal: {goals[i]}", fonts["tiny"],
+                      COLORS["muted"], (card.right - 12, icon_y + icon_h // 2),
                       "midright")
-            step = min(16, (w - 28) // max(left, 1))
+            icon_step = min(16, max(4, (w - 130) // max(left, 1)))
             for k in range(left):
                 pygame.draw.rect(surface, COLORS["wall"],
-                                 (card.x + 14 + k * step, card.y + 38,
-                                  max(4, step - 6), 20), border_radius=2)
+                                 (card.x + 14 + k * icon_step, icon_y,
+                                  max(3, icon_step - 4), icon_h), border_radius=2)
 
-        # Game messages (invalid move, illegal wall, ...).
-        line_y = y + 292
+        # Game messages (invalid move, illegal wall, ...), then the controls.
+        line_y = y + 128 + players * step + 8
         for line in wrap_text(message, fonts["small"], w):
-            draw_text(surface, line, fonts["small"], message_color,
-                      (x, line_y))
-            line_y += 22
-
-        # Controls reminder.
-        line_y = y + 366
+            draw_text(surface, line, fonts["small"], message_color, (x, line_y))
+            line_y += 20
+        line_y = y + 128 + players * step + 8 + 52
         for text in HELP_LINES:
             for line in wrap_text(text, fonts["tiny"], w):
                 draw_text(surface, line, fonts["tiny"], COLORS["muted"],
                           (x, line_y))
                 line_y += 18
 
-        self.undo_btn.enabled = can_undo
-        self.redo_btn.enabled = can_redo
+        self._by_action["undo"].enabled = can_undo
+        self._by_action["redo"].enabled = can_redo
         for _, btn in self.buttons:
             btn.draw(surface, fonts["small"], mouse)
 

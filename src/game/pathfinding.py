@@ -17,8 +17,8 @@ DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1))  # up, down, left, right
 NO_EXTRA = frozenset()
 
 
-def _search(size, blocked, start, goal_row, extra):
-    """BFS from start to any cell of goal_row.
+def _search(size, blocked, start, is_goal, extra):
+    """BFS from start to any cell on the goal edge.
 
     `extra` holds additional blocked edges, so a wall can be tested without
     placing it. Returns (goal_cell, parents); goal_cell is None when the goal
@@ -26,7 +26,7 @@ def _search(size, blocked, start, goal_row, extra):
     reached from, which lets callers rebuild the path.
     """
     parent = {start: None}
-    if start[0] == goal_row:
+    if is_goal(start):
         return start, parent
     queue = deque([start])
     while queue:
@@ -43,7 +43,7 @@ def _search(size, blocked, start, goal_row, extra):
             if edge in blocked or edge in extra:
                 continue
             parent[nxt] = cell
-            if n_row == goal_row:
+            if is_goal(nxt):
                 return nxt, parent
             queue.append(nxt)
     return None, parent
@@ -58,7 +58,7 @@ def shortest_path(state, player, start=None, extra_blocked=NO_EXTRA):
     if start is None:
         start = state.pawns[player]
     goal, parent = _search(state.size, state.blocked, start,
-                           state.goal_row(player), extra_blocked)
+                           lambda cell: state.goal_reached(player, cell), extra_blocked)
     if goal is None:
         return None
     path = []
@@ -78,7 +78,7 @@ def shortest_distance(state, player, start=None, extra_blocked=NO_EXTRA):
     if start is None:
         start = state.pawns[player]
     goal, parent = _search(state.size, state.blocked, start,
-                           state.goal_row(player), extra_blocked)
+                           lambda cell: state.goal_reached(player, cell), extra_blocked)
     if goal is None:
         return None
     steps = 0
@@ -94,7 +94,7 @@ def has_path(state, player, start=None, extra_blocked=NO_EXTRA):
     if start is None:
         start = state.pawns[player]
     goal, _ = _search(state.size, state.blocked, start,
-                      state.goal_row(player), extra_blocked)
+                      lambda cell: state.goal_reached(player, cell), extra_blocked)
     return goal is not None
 
 

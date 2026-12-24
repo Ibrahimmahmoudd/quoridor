@@ -2,6 +2,7 @@
 
 import time
 from dataclasses import dataclass
+from typing import Optional
 
 from game.moves import pawn_move
 from game.rules import pawn_moves
@@ -12,7 +13,7 @@ from . import alphabeta
 @dataclass(frozen=True)
 class IterativeResult:
     move: tuple
-    score: int | None
+    score: Optional[int]
     depth: int
     nodes: int
     elapsed: float

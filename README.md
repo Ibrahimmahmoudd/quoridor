@@ -117,6 +117,7 @@ quoridor/
 │   ├── ui/            # Pygame board, menus and input handling
 │   └── persistence/   # Save and load
 ├── screenshots/       # GUI screenshots referenced in this README
+├── screenshots/       # GUI screenshots referenced in this README
 ├── experiments/       # Matches and benchmarks
 └── tests/             # Automated tests
 ```

@@ -6,8 +6,7 @@ CSE472s: Artificial Intelligence · Fall 2026 · Term Project
 
 ## Demo video
 
-**Watch the demo:** https://drive.google.com/drive/folders/182UNzOhqafcQ3mQ86aGZiiKqSORJBG6y?usp=drive_link
-
+**Watch the demo:** https://drive.google.com/file/d/1oUuIK81_vFju_0u7I4q6VdKdPyTll707/view?usp=drivesdk
 
 ## The game
 

@@ -1,4 +1,16 @@
 """Quoridor rules: wall geometry, pawn moves with jumps, wall legality.
+
+Everything here works on a state through duck typing (size, pawns, walls,
+blocked, goal_reached), so this module does not import game.state. state.py
+imports this module to delegate `legal_pawn_moves` and `is_legal_wall`.
+
+Wall geometry (matches the UI):
+  * a wall is (orient, row, col) anchored at the 2x2 block of cells whose
+    top-left cell is (row, col), so 0 <= row, col <= size - 2;
+  * "H" lies below row `row` and blocks the vertical steps between rows
+    row and row+1 in columns col and col+1;
+  * "V" lies right of column `col` and blocks the horizontal steps between
+    columns col and col+1 in rows row and row+1.
 """
 from functools import lru_cache
 
@@ -31,6 +43,7 @@ def wall_edges(orient, row, col):
 
 # ----- pawn moves -----------------------------------------------------------
 
+
 def _inside(size, row, col):
     return 0 <= row < size and 0 <= col < size
 
@@ -45,30 +58,33 @@ def pawn_moves(state, player=None):
         player = state.current
     size, blocked = state.size, state.blocked
     row, col = state.pawns[player]
-    opponent = state.pawns[1 - player]
+    occupied = set(state.pawns) - {(row, col)}
     result = []
     for d_row, d_col in DIRECTIONS:
         n_row, n_col = row + d_row, col + d_col
         if not _inside(size, n_row, n_col) or (row, col, n_row, n_col) in blocked:
             continue
-        if (n_row, n_col) != opponent:
+        if (n_row, n_col) not in occupied:
             result.append((n_row, n_col))
             continue
         # The opponent stands next to us with no wall in between: jump.
         j_row, j_col = n_row + d_row, n_col + d_col
         if (_inside(size, j_row, j_col)
-                and (n_row, n_col, j_row, j_col) not in blocked):
+                and (n_row, n_col, j_row, j_col) not in blocked
+                and (j_row, j_col) not in occupied):
             result.append((j_row, j_col))
             continue
         # Straight jump blocked by a wall or the board edge: go around.
         for p_row, p_col in ((d_col, d_row), (-d_col, -d_row)):
             s_row, s_col = n_row + p_row, n_col + p_col
             if (_inside(size, s_row, s_col)
-                    and (n_row, n_col, s_row, s_col) not in blocked):
+                    and (n_row, n_col, s_row, s_col) not in blocked
+                    and (s_row, s_col) not in occupied):
                 result.append((s_row, s_col))
     return result
 
 # ----- wall legality --------------------------------------------------------
+
 
 def _wall_fits(state, orient, row, col):
     """Geometry only: inside the board, no overlap, no crossing."""
@@ -89,15 +105,15 @@ def _wall_fits(state, orient, row, col):
             and ("V", row + 1, col) not in walls)
 
 
-def _paths_survive(state, edges, path_sets=(None, None)):
+def _paths_survive(state, edges, path_sets=None):
     """True if both players could still reach their goal with `edges` added.
 
     path_sets[p] may hold the edges of player p's current shortest path. A
     wall that touches none of them leaves that path intact, so the BFS for
     that player is skipped (this is what makes move generation fast).
     """
-    for player in (0, 1):
-        on_path = path_sets[player]
+    for player in range(len(state.pawns)):
+        on_path = path_sets[player] if path_sets is not None else None
         if on_path is not None and edges.isdisjoint(on_path):
             continue
         if not has_path(state, player, extra_blocked=edges):
@@ -114,7 +130,8 @@ def is_legal_wall(state, orient, row, col):
         return False
     return _paths_survive(state, wall_edges(orient, row, col))
 
-def legal_walls(state, touching=None):
+
+def legal_walls(state, touching=None, check=None):
     """All legal walls as (orient, row, col), ignoring walls left.
 
     touching -- optional set of directed edges (same format as
@@ -122,8 +139,8 @@ def legal_walls(state, touching=None):
     edges are considered. The AI uses it to look at walls on the opponent's
     path only.
     """
-    path_sets = [None, None]
-    for player in (0, 1):
+    path_sets = [None] * len(state.pawns)
+    for player in range(len(state.pawns)):
         path = shortest_path(state, player)
         if path is not None:
             path_sets[player] = path_edges(path)
@@ -131,6 +148,8 @@ def legal_walls(state, touching=None):
     for orient in WALL_ORIENTS:
         for row in range(state.size - 1):
             for col in range(state.size - 1):
+                if check is not None:
+                    check()
                 if not _wall_fits(state, orient, row, col):
                     continue
                 edges = wall_edges(orient, row, col)
@@ -139,4 +158,3 @@ def legal_walls(state, touching=None):
                 if _paths_survive(state, edges, path_sets):
                     walls.append((orient, row, col))
     return walls
-

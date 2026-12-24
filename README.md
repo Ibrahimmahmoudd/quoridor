@@ -6,6 +6,8 @@ A Python and Pygame implementation of the board game **Quoridor**, with a comput
 
 **Watch the demo:** https://drive.google.com/file/d/1oUuIK81_vFju_0u7I4q6VdKdPyTll707/view?usp=drivesdk
 
+## GUI Screenshots
+
 ### Main menu
 
 ![Main menu screenshot](screenshots/main-menu.png)

@@ -1,8 +1,12 @@
 """Board drawing and mouse hit-testing for the Quoridor GUI.
 
+This is pure view code. It reads a game state through a few attributes
+(size, pawns, walls, current) and draws it. It never modifies the state and
+imports nothing from game/ or ai/, so it keeps working if the engine changes.
+
 Conventions shared with the rest of the project:
-   a cell is (row, col), with (0, 0) at the top-left;
-   a wall is (orient, row, col), anchored at the 2x2 block of cells whose
+  * a cell is (row, col), with (0, 0) at the top-left;
+  * a wall is (orient, row, col), anchored at the 2x2 block of cells whose
     top-left cell is (row, col):
         "H" lies on the edge below row `row`, covering columns col and col+1
         "V" lies on the edge right of column `col`, covering rows row and row+1
@@ -30,7 +34,8 @@ COLORS = {
     "button_hover": (82, 87, 104),
     "warn": (240, 180, 70),
 }
-PLAYER_COLORS = [(66, 135, 245), (232, 78, 78)]
+# Blue, red, purple, teal: players 0..3 (the last two only exist in four-player games).
+PLAYER_COLORS = [(66, 135, 245), (232, 78, 78), (160, 96, 214), (0, 150, 150)]
 
 
 def _blend_rect(surface, rect, rgba, radius=0):

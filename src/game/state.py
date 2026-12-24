@@ -1,19 +1,33 @@
 """Quoridor game state: board data, apply/undo of moves, winner check.
+
+Conventions shared with the UI and the AI:
+  * a cell is (row, col); (0, 0) is the top-left square;
+  * player 0 starts at the bottom centre and must reach row 0, player 1
+    starts at the top centre and must reach the last row; in a four-player
+    game player 2 starts at the left edge and must reach the right edge, and
+    player 3 starts at the right edge and must reach the left edge;
+  * a wall is (orient, row, col), see rules.py for the exact geometry;
+  * a move is a plain tuple: ("move", row, col) or ("wall", orient, row, col).
+
+The state is mutable: search code calls apply() and undo() instead of copying
+the board. apply() trusts that the move is legal; check untrusted moves with
+moves.is_legal_move() or play them through history.GameHistory.
 """
 from . import rules
 
 
 class GameState:
-    """A Quoridor position for two players.
+    """A Quoridor position for two or four players.
 
     Attributes
       size       board is size x size
-      pawns      [(row, col) of player 0, (row, col) of player 1]
+      pawns      [(row, col)] per player, in player order
       walls      set of placed walls (orient, row, col)
       blocked    set of directed edges blocked by those walls; always equal to
                  the union of rules.wall_edges() of every wall, kept in sync
                  by apply/undo so move generation never rebuilds it
-      walls_left [walls player 0 has left, walls player 1 has left]
+      walls_left [walls left] per player, in player order
+      starting_walls  wall stock each player started with (kept for saving)
       current    index of the player to move
     """
 
@@ -77,7 +91,6 @@ class GameState:
     def is_legal_wall(self, orient, row, col):
         """Overlap, crossing and path rule (not the walls-left count)."""
         return rules.is_legal_wall(self, orient, row, col)
-
 
     # ----- changing the position -------------------------------------------
 

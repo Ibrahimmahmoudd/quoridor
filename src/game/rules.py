@@ -1,4 +1,16 @@
 """Quoridor rules: wall geometry, pawn moves with jumps, wall legality.
+
+Everything here works on a state through duck typing (size, pawns, walls,
+blocked, goal_reached), so this module does not import game.state. state.py
+imports this module to delegate `legal_pawn_moves` and `is_legal_wall`.
+
+Wall geometry (matches the UI):
+  * a wall is (orient, row, col) anchored at the 2x2 block of cells whose
+    top-left cell is (row, col), so 0 <= row, col <= size - 2;
+  * "H" lies below row `row` and blocks the vertical steps between rows
+    row and row+1 in columns col and col+1;
+  * "V" lies right of column `col` and blocks the horizontal steps between
+    columns col and col+1 in rows row and row+1.
 """
 from functools import lru_cache
 
@@ -30,6 +42,7 @@ def wall_edges(orient, row, col):
     return frozenset(edges)
 
 # ----- pawn moves -----------------------------------------------------------
+
 
 def _inside(size, row, col):
     return 0 <= row < size and 0 <= col < size
@@ -71,6 +84,7 @@ def pawn_moves(state, player=None):
     return result
 
 # ----- wall legality --------------------------------------------------------
+
 
 def _wall_fits(state, orient, row, col):
     """Geometry only: inside the board, no overlap, no crossing."""
@@ -116,6 +130,7 @@ def is_legal_wall(state, orient, row, col):
         return False
     return _paths_survive(state, wall_edges(orient, row, col))
 
+
 def legal_walls(state, touching=None, check=None):
     """All legal walls as (orient, row, col), ignoring walls left.
 
@@ -143,4 +158,3 @@ def legal_walls(state, touching=None, check=None):
                 if _paths_survive(state, edges, path_sets):
                     walls.append((orient, row, col))
     return walls
-

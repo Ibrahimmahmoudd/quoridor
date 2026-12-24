@@ -4,7 +4,7 @@ Used for the path rule (a wall may never trap a player), by the greedy AI and
 by the evaluation function (difference of shortest path lengths).
 
 The functions only need these attributes of a state: size, blocked, pawns and
-goal_row(player). `blocked` is a set of directed edges (r1, c1, r2, c2): a pawn
+goal_reached(player, square). `blocked` is a set of directed edges (r1, c1, r2, c2): a pawn
 may not step from (r1, c1) to (r2, c2). Both directions of a blocked edge are
 stored, so a lookup never has to try the reverse order.
 

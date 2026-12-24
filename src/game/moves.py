@@ -1,4 +1,11 @@
 """Move representation and move generation.
+
+A move is a plain tuple, so it is hashable, comparable and easy to save:
+    ("move", row, col)            move the pawn to that square
+    ("wall", orient, row, col)    place a wall (orient is "H" or "V")
+
+legal_moves() returns every legal move and is what the rules say.
+candidate_moves() returns a much smaller set for the AI (see its docstring).
 """
 from . import rules
 from .pathfinding import path_edges, shortest_path

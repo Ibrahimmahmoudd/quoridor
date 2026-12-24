@@ -17,41 +17,57 @@ class GameState:
       current    index of the player to move
     """
 
-    def __init__(self, size=9, walls=10):
+    def __init__(self, size=9, walls=None, players=2):
         if size < 3:
             raise ValueError("board size must be at least 3")
+        if players not in (2, 4):
+            raise ValueError("players must be 2 or 4")
+        if walls is None:
+            walls = 10 if players == 2 else 5
         if walls < 0:
             raise ValueError("wall count cannot be negative")
         middle = size // 2
         self.size = size
         self.pawns = [(size - 1, middle), (0, middle)]
+        if players == 4:
+            self.pawns += [(middle, 0), (middle, size - 1)]
         self.walls = set()
         self.blocked = set()
-        self.walls_left = [walls, walls]
+        self.walls_left = [walls] * players
+        self.starting_walls = walls
         self.current = 0
         self._undo_stack = []   # (move, previous pawn square or None)
 
     @classmethod
-    def new(cls, size=9, walls=10):
+    def new(cls, size=9, walls=None, players=2):
         """A fresh game (the constructor the UI calls)."""
-        return cls(size, walls)
+        return cls(size, walls, players)
 
     # ----- queries ----------------------------------------------------------
 
     def goal_row(self, player):
+        if player not in (0, 1):
+            raise ValueError("players 2 and 3 have column goals")
         return 0 if player == 0 else self.size - 1
+
+    def goal_reached(self, player, square):
+        """Whether a pawn has reached its opposing board edge."""
+        row, col = square
+        goals = (row == 0, row == self.size - 1,
+                 col == self.size - 1, col == 0)
+        return goals[player]
 
     def winner(self):
         """Index of the player standing on their goal row, else None."""
-        for player in (0, 1):
-            if self.pawns[player][0] == self.goal_row(player):
+        for player in range(len(self.pawns)):
+            if self.goal_reached(player, self.pawns[player]):
                 return player
         return None
 
     def key(self):
         """Hashable snapshot of the position (for tests and for a
         transposition table). Does not include the undo history."""
-        return (tuple(self.pawns), frozenset(self.walls),
+        return (self.size, tuple(self.pawns), frozenset(self.walls),
                 tuple(self.walls_left), self.current)
 
     def legal_pawn_moves(self):
@@ -77,7 +93,7 @@ class GameState:
             self.walls.add((orient, row, col))
             self.blocked |= rules.wall_edges(orient, row, col)
             self.walls_left[player] -= 1
-        self.current = 1 - player
+        self.current = (player + 1) % len(self.pawns)
 
     def undo(self, move):
         """Take back the most recent move, which must be `move`.
@@ -92,7 +108,7 @@ class GameState:
             raise ValueError(f"can only undo the latest move {last}, "
                              f"not {tuple(move)}")
         self._undo_stack.pop()
-        player = 1 - self.current       # the player who made that move
+        player = (self.current - 1) % len(self.pawns)
         if last[0] == "move":
             self.pawns[player] = previous_square
         else:
